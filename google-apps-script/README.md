@@ -16,11 +16,9 @@ https://docs.google.com/spreadsheets/d/1NQtPyzoJanUgMKoouFjVO7ncQ4jC5If7m4ZG_akR
 ## API
 
 - GET ?action=getProducts : catalogue public.
-- GET ?action=getOrders&token=... : commandes (admin).
-- GET ?action=getStock&token=... : stock (admin).
-- GET ?action=getSales&token=... : ventes (admin).
 - POST JSON avec action=createOrder et order : commande client.
-- POST JSON avec action=addProduct|updateProduct|deleteProduct|updateOrderStatus, token et les champs correspondants : actions admin.
+- POST JSON avec action=getOrders|getStock|getSales et token : lectures administrateur.
+- POST JSON avec action=addProduct|updateProduct|deleteProduct|updateOrderStatus, token et les champs correspondants : actions administrateur.
 
 Pour les requêtes POST depuis un navigateur, utiliser Content-Type: text/plain;charset=utf-8 afin d'éviter une requête CORS preflight non prise en charge par Apps Script.
 
