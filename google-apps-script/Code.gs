@@ -96,26 +96,24 @@ function createOrder_(o) {
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const current = getProducts_();
-    let total = 0, qty = 0;
-    const items = o.items.map(i => {
-      const p = current.find(x => String(x.id) === String(i.id));
-      const n = Math.max(1, Number(i.qty) || 1);
-      if (!p || p.stock < n) throw new Error('Stock insuffisant pour ' + (p ? p.name : 'un produit'));
-      total += p.price * n; qty += n;
-      return { id:p.id, name:p.name, qty:n, price:p.price };
+    const requested = {};
+    o.items.forEach(i => { const key=String(i.id); requested[key]=(requested[key]||0)+Math.max(1,Math.floor(Number(i.qty)||1)); });
+    let total=0, qty=0;
+    const items=Object.keys(requested).map(id => {
+      const p=current.find(x=>String(x.id)===id), n=requested[id];
+      if(!p || Number(p.stock)<n) throw new Error('Stock insuffisant pour '+(p?p.name:'un produit'));
+      total += Number(p.price)*n; qty += n;
+      return {id:p.id,name:p.name,qty:n,price:Number(p.price)};
     });
     items.forEach(i => {
-      const row = findRow_('Produits','id',String(i.id));
-      const sh = sheet_('Produits'); const stock = Number(sh.getRange(row,7).getValue()) - i.qty;
+      const row=findRow_('Produits','id',String(i.id)), sh=sheet_('Produits');
+      const stock=Number(sh.getRange(row,7).getValue())-i.qty;
       sh.getRange(row,7).setValue(stock); syncStock_(String(i.id),i.name,stock,true,i.qty);
     });
-    const id = String(o.id || ('EG-' + Date.now()));
-    const date = new Date();
-    const c = o.customer;
-    sheet_('Commandes').appendRow([id,c.name,c.phone,[c.address,c.area].filter(Boolean).join(', '),c.area || '',JSON.stringify(items),qty,total,'Nouvelle',c.payment || 'Paiement à la livraison',c.notes || '',date]);
-    upsertClient_(c,id);
-    sheet_('Ventes').appendRow([date,id,total,'','']);
-    return { id, date: date.toISOString(), customer:c, items, total, status:'Nouvelle' };
+    const id=String(o.id||('EG-'+Date.now())), date=new Date(), c=o.customer;
+    sheet_('Commandes').appendRow([id,c.name,c.phone,[c.address,c.area].filter(Boolean).join(', '),c.area||'',JSON.stringify(items),qty,total,'Nouvelle',c.payment||'Paiement à la livraison',c.notes||'',date]);
+    upsertClient_(c,id); sheet_('Ventes').appendRow([date,id,total,'','']);
+    return {id,date:date.toISOString(),customer:c,items,total,status:'Nouvelle'};
   } finally { lock.releaseLock(); }
 }
 function getOrders_() {
