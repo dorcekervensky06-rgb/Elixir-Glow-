@@ -18,22 +18,13 @@ function setupElixirGlow() {
       sh.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
     }
   });
-  const ui = SpreadsheetApp.getUi();
-  const response = ui.prompt('Sécurité Elixir Glow', 'Créez un code administrateur long et unique. Il ne sera pas publié dans le site.', ui.ButtonSet.OK_CANCEL);
-  if (response.getSelectedButton() === ui.Button.OK && response.getResponseText().trim().length >= 12) {
-    PropertiesService.getScriptProperties().setProperty('ELIXIR_ADMIN_TOKEN', response.getResponseText().trim());
-    ui.alert('Configuration terminée. Conservez ce code en lieu sûr.');
-  } else if (response.getSelectedButton() === ui.Button.OK) {
-    ui.alert('Le code doit contenir au moins 12 caractères. Relancez setupElixirGlow().');
-  }
-  return 'Onglets initialisés sans effacer les données existantes.';
+  return 'Onglets initialisés sans effacer les données existantes. Aucun code administrateur n’est requis.';
 }
 
 function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) || 'getProducts';
     if (action === 'getProducts') return json_({ ok: true, products: getProducts_() });
-    if (!authorized_(e && e.parameter && e.parameter.token)) return json_({ ok: false, error: 'Accès administrateur refusé.' });
     if (action === 'getOrders') return json_({ ok: true, orders: getOrders_() });
     if (action === 'getStock') return json_({ ok: true, stock: getStock_() });
     if (action === 'getSales') return json_({ ok: true, sales: getSales_() });
@@ -46,7 +37,6 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = body.action;
     if (action === 'createOrder') return json_({ ok: true, order: createOrder_(body.order || {}) });
-    if (!authorized_(body.token)) return json_({ ok: false, error: 'Accès administrateur refusé.' });
     if (action === 'getOrders') return json_({ ok: true, orders: getOrders_() });
     if (action === 'getStock') return json_({ ok: true, stock: getStock_() });
     if (action === 'getSales') return json_({ ok: true, sales: getSales_() });
@@ -145,7 +135,6 @@ function validateProduct_(p) {
   if (!p.name || !p.category || !['Femme','Homme','Enfant','Unisexe'].includes(p.category)) throw new Error('Nom ou catégorie invalide.');
   if (!Number.isFinite(Number(p.price)) || Number(p.price)<0 || !Number.isFinite(Number(p.stock)) || Number(p.stock)<0) throw new Error('Prix ou stock invalide.');
 }
-function authorized_(token) { const expected=PropertiesService.getScriptProperties().getProperty('ELIXIR_ADMIN_TOKEN'); return !!expected && String(token||'')===expected; }
 function rows_(name) {
   const sh=sheet_(name), values=sh.getDataRange().getValues(); if(values.length<2)return [];
   const headers=values[0].map(String);
