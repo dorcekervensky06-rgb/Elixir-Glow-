@@ -78,7 +78,7 @@ create policy "Admins read and manage orders" on public.orders
 drop policy if exists "Public adds order items" on public.order_items;
 create policy "Public adds order items" on public.order_items
   for insert to anon, authenticated
-  with check (exists (select 1 from public.orders o where o.id = order_id));
+  with check (true);
 
 drop policy if exists "Admins read and manage order items" on public.order_items;
 create policy "Admins read and manage order items" on public.order_items
