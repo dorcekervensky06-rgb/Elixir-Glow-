@@ -18,16 +18,14 @@ function setupElixirGlow() {
       sh.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
     }
   });
-  return 'Onglets initialisés sans effacer les données existantes. Aucun code administrateur n’est requis.';
+  return 'Onglets initialisés sans effacer les données existantes. Configurez ELIXIR_ADMIN_TOKEN dans les propriétés du script.';
 }
 
 function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) || 'getProducts';
     if (action === 'getProducts') return json_({ ok: true, products: getProducts_() });
-    if (action === 'getOrders') return json_({ ok: true, orders: getOrders_() });
-    if (action === 'getStock') return json_({ ok: true, stock: getStock_() });
-    if (action === 'getSales') return json_({ ok: true, sales: getSales_() });
+    if (action === 'getOrders' || action === 'getStock' || action === 'getSales') return json_({ ok: false, error: 'Action réservée à l’administration.' });
     return json_({ ok: false, error: 'Action inconnue.' });
   } catch (err) { return json_({ ok: false, error: String(err.message || err) }); }
 }
@@ -37,6 +35,7 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = body.action;
     if (action === 'createOrder') return json_({ ok: true, order: createOrder_(body.order || {}) });
+    if (!authorized_(body.token)) throw new Error('Accès administrateur refusé.');
     if (action === 'getOrders') return json_({ ok: true, orders: getOrders_() });
     if (action === 'getStock') return json_({ ok: true, stock: getStock_() });
     if (action === 'getSales') return json_({ ok: true, sales: getSales_() });
@@ -144,3 +143,8 @@ function sheet_(name) { const sh=SpreadsheetApp.openById(SPREADSHEET_ID).getShee
 function findRow_(name,header,value) { const sh=sheet_(name), data=sh.getDataRange().getValues(), col=data[0].indexOf(header); if(col<0)return 0; for(let i=1;i<data.length;i++)if(String(data[i][col])===String(value))return i+1; return 0; }
 function parseJson_(s) { try{return JSON.parse(s||'[]')}catch(_){return []} }
 function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
+
+function authorized_(token) {
+  const expected = PropertiesService.getScriptProperties().getProperty('ELIXIR_ADMIN_TOKEN');
+  return Boolean(expected && token && String(token) === String(expected));
+}
