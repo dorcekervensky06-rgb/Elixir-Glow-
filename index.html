@@ -27,7 +27,8 @@ let products=[], orders=[], cart=JSON.parse(sessionStorage.getItem('eg_cart')||'
 let shopSettings={whatsapp:'50947287727'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function apiGet(action){const u=API_URL+'?action='+encodeURIComponent(action);const r=await fetch(u,{method:'GET',redirect:'follow'});const j=await r.json();if(!j.ok)throw new Error(j.error||'Erreur serveur');return j;}
-let adminToken='';\nasync function apiPost(action,data={},admin=false){const payload={action,...data};if(admin)payload.token=adminToken;const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow'});const j=await r.json();if(!j.ok)throw new Error(j.error||'Erreur serveur');return j;}
+let adminToken='';
+async function apiPost(action,data={},admin=false){const payload={action,...data};if(admin)payload.token=adminToken;const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow'});const j=await r.json();if(!j.ok)throw new Error(j.error||'Erreur serveur');return j;}
 function notify(msg){alert(msg)}
 async function loadProducts(){try{const j=await apiGet('getProducts');products=j.products||j.produits||[];renderProducts();}catch(e){document.getElementById('products').innerHTML='<div class="notice">Impossible de charger le catalogue depuis Google Sheets. Vérifiez le déploiement Apps Script et votre connexion internet. '+esc(e.message)+'</div>';}}
 function save(){sessionStorage.setItem('eg_cart',JSON.stringify(cart));}
