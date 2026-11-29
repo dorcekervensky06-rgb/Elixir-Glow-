@@ -47,6 +47,9 @@ function doPost(e) {
     const action = body.action;
     if (action === 'createOrder') return json_({ ok: true, order: createOrder_(body.order || {}) });
     if (!authorized_(body.token)) return json_({ ok: false, error: 'Accès administrateur refusé.' });
+    if (action === 'getOrders') return json_({ ok: true, orders: getOrders_() });
+    if (action === 'getStock') return json_({ ok: true, stock: getStock_() });
+    if (action === 'getSales') return json_({ ok: true, sales: getSales_() });
     if (action === 'addProduct') return json_({ ok: true, product: addProduct_(body.product || {}) });
     if (action === 'updateProduct') return json_({ ok: true, product: updateProduct_(body.product || {}) });
     if (action === 'deleteProduct') return json_({ ok: true, deleted: deleteProduct_(body.id) });
