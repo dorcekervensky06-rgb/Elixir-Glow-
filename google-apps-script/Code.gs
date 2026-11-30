@@ -89,7 +89,7 @@ function createOrder_(o) {
   try {
     const current=getProducts_(), requested={};
     o.items.forEach(i=>{const id=String(i.id),color=String(i.color||'').trim(),n=Math.max(1,Math.floor(Number(i.qty)||1)),key=JSON.stringify([id,color]);requested[key]=(requested[key]||0)+n;});
-    const items=Object.keys(requested).map(key=>{const [id,color]=JSON.parse(key),p=current.find(x=>String(x.id)===id);if(!p)throw new Error('Produit introuvable.');return {id:p.id,name:p.name,color,qty:requested[key],price:Number(p.price)};});
+    const items=Object.keys(requested).map(key=>{const [id,color]=JSON.parse(key),p=current.find(x=>String(x.id)===id);if(!p)throw new Error('Produit introuvable.');if((p.colors||[]).length&&!p.colors.includes(color))throw new Error('Choisissez une couleur disponible pour '+p.name+'.');return {id:p.id,name:p.name,color,qty:requested[key],price:Number(p.price)};});
     const totals={};items.forEach(i=>totals[i.id]=(totals[i.id]||0)+i.qty);
     Object.keys(totals).forEach(id=>{const p=current.find(x=>String(x.id)===id);if(!p||Number(p.stock)<totals[id])throw new Error('Stock insuffisant pour '+(p?p.name:'un produit'));});
     let total=0,qty=0;items.forEach(i=>{total+=i.price*i.qty;qty+=i.qty;});
