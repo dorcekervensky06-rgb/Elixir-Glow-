@@ -1,6 +1,6 @@
 const SPREADSHEET_ID = '1NQtPyzoJanUgMKoouFjVO7ncQ4jC5If7m4ZG_akRvCs';
 const SHEETS = {
-  Produits: ['id','nom','categorie','type','description','prix','stock','image','statut','date_creation'],
+  Produits: ['id','nom','categorie','type','description','prix','stock','image','statut','date_creation','couleurs'],
   Commandes: ['id','nom_client','telephone','adresse','zone','produits_json','quantite_totale','total','statut','paiement','notes','date'],
   Clients: ['id','nom','telephone','adresse','historique_commandes','date_creation'],
   Stock: ['id_produit','nom','stock_initial','entrees','sorties','stock_disponible','date_maj'],
@@ -16,6 +16,9 @@ function setupElixirGlow() {
       sh.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]);
       sh.setFrozenRows(1);
       sh.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+    } else if (name === 'Produits') {
+      const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+      SHEETS.Produits.forEach(header => { if (!headers.includes(header)) { sh.getRange(1, sh.getLastColumn() + 1).setValue(header); headers.push(header); } });
     }
   });
   return 'Onglets initialisés sans effacer les données existantes. Configurez ELIXIR_ADMIN_TOKEN dans les propriétés du script.';
@@ -50,7 +53,7 @@ function doPost(e) {
 function getProducts_() {
   return rows_('Produits').filter(r => String(r.statut || 'actif').toLowerCase() !== 'supprime').map(r => ({
     id: String(r.id), name: r.nom, category: r.categorie, type: r.type, description: r.description,
-    price: Number(r.prix) || 0, stock: Number(r.stock) || 0, image: r.image || '', status: r.statut || 'actif'
+    price: Number(r.prix) || 0, stock: Number(r.stock) || 0, image: r.image || '', colors: String(r.couleurs || '').split(',').map(x=>x.trim()).filter(Boolean), status: r.statut || 'actif'
   }));
 }
 function addProduct_(p) {
@@ -58,7 +61,7 @@ function addProduct_(p) {
   const id = String(p.id || Utilities.getUuid());
   if (findRow_('Produits', 'id', id)) throw new Error('Cet identifiant produit existe déjà.');
   const sh = sheet_('Produits');
-  sh.appendRow([id,p.name,p.category,p.type || 'Autre',p.description || '',Number(p.price),Number(p.stock),p.image || '', 'actif',new Date()]);
+  sh.appendRow([id,p.name,p.category,p.type || 'Autre',p.description || '',Number(p.price),Number(p.stock),p.image || '', 'actif',new Date(),(p.colors || []).join(', ')]);
   sheet_('Stock').appendRow([id,p.name,Number(p.stock),0,0,Number(p.stock),new Date()]);
   return Object.assign({}, p, { id });
 }
@@ -69,7 +72,7 @@ function updateProduct_(p) {
   if (!found) throw new Error('Produit introuvable.');
   const sh = sheet_('Produits');
   const old = sh.getRange(found,1,1,SHEETS.Produits.length).getValues()[0];
-  sh.getRange(found,1,1,SHEETS.Produits.length).setValues([[String(p.id),p.name,p.category,p.type || old[3],p.description || '',Number(p.price),Number(p.stock),p.image || '',p.status || 'actif',old[9] || new Date()]]);
+  sh.getRange(found,1,1,SHEETS.Produits.length).setValues([[String(p.id),p.name,p.category,p.type || old[3],p.description || '',Number(p.price),Number(p.stock),p.image || '',p.status || 'actif',old[9] || new Date(),(p.colors || (old[10] ? String(old[10]).split(',').map(x=>x.trim()).filter(Boolean) : [])).join(', ')]]);
   syncStock_(String(p.id),p.name,Number(p.stock));
   return p;
 }
@@ -84,25 +87,16 @@ function createOrder_(o) {
   if (!o.customer || !o.customer.name || !o.customer.phone || !Array.isArray(o.items) || !o.items.length) throw new Error('Informations de commande incomplètes.');
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
-    const current = getProducts_();
-    const requested = {};
-    o.items.forEach(i => { const key=String(i.id); requested[key]=(requested[key]||0)+Math.max(1,Math.floor(Number(i.qty)||1)); });
-    let total=0, qty=0;
-    const items=Object.keys(requested).map(id => {
-      const p=current.find(x=>String(x.id)===id), n=requested[id];
-      if(!p || Number(p.stock)<n) throw new Error('Stock insuffisant pour '+(p?p.name:'un produit'));
-      total += Number(p.price)*n; qty += n;
-      return {id:p.id,name:p.name,qty:n,price:Number(p.price)};
-    });
-    items.forEach(i => {
-      const row=findRow_('Produits','id',String(i.id)), sh=sheet_('Produits');
-      const stock=Number(sh.getRange(row,7).getValue())-i.qty;
-      sh.getRange(row,7).setValue(stock); syncStock_(String(i.id),i.name,stock,true,i.qty);
-    });
-    const id=String(o.id||('EG-'+Date.now())), date=new Date(), c=o.customer;
+    const current=getProducts_(), requested={};
+    o.items.forEach(i=>{const id=String(i.id),color=String(i.color||'').trim(),n=Math.max(1,Math.floor(Number(i.qty)||1)),key=JSON.stringify([id,color]);requested[key]=(requested[key]||0)+n;});
+    const items=Object.keys(requested).map(key=>{const [id,color]=JSON.parse(key),p=current.find(x=>String(x.id)===id);if(!p)throw new Error('Produit introuvable.');return {id:p.id,name:p.name,color,qty:requested[key],price:Number(p.price)};});
+    const totals={};items.forEach(i=>totals[i.id]=(totals[i.id]||0)+i.qty);
+    Object.keys(totals).forEach(id=>{const p=current.find(x=>String(x.id)===id);if(!p||Number(p.stock)<totals[id])throw new Error('Stock insuffisant pour '+(p?p.name:'un produit'));});
+    let total=0,qty=0;items.forEach(i=>{total+=i.price*i.qty;qty+=i.qty;});
+    Object.keys(totals).forEach(id=>{const p=current.find(x=>String(x.id)===id),row=findRow_('Produits','id',id),sh=sheet_('Produits'),stock=Number(sh.getRange(row,7).getValue())-totals[id];sh.getRange(row,7).setValue(stock);syncStock_(id,p.name,stock,true,totals[id]);});
+    const id=String(o.id||('EG-'+Date.now())),date=new Date(),c=o.customer;
     sheet_('Commandes').appendRow([id,c.name,c.phone,[c.address,c.area].filter(Boolean).join(', '),c.area||'',JSON.stringify(items),qty,total,'Nouvelle',c.payment||'Paiement à la livraison',c.notes||'',date]);
-    upsertClient_(c,id); sheet_('Ventes').appendRow([date,id,total,'','']);
-    return {id,date:date.toISOString(),customer:c,items,total,status:'Nouvelle'};
+    upsertClient_(c,id);sheet_('Ventes').appendRow([date,id,total,'','']);return {id,date:date.toISOString(),customer:c,items,total,status:'Nouvelle'};
   } finally { lock.releaseLock(); }
 }
 function getOrders_() {
